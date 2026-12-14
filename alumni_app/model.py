@@ -21,6 +21,24 @@ def daten_ordner() -> Path:
 DATEI = daten_ordner() / "anwesenheit.json"
 
 
+IMPORT_DATEI = Path(__file__).resolve().parent.parent / "teilnehmer.txt"
+
+
+def namensliste_importieren(event: "Event", pfad: Path = IMPORT_DATEI) -> bool:
+    """Liegt teilnehmer.txt (ein Name pro Zeile) neben der App, wird sie einmal übernommen und umbenannt.
+
+    Die Datei ist per .gitignore vom öffentlichen Repo ausgeschlossen."""
+    if not pfad.exists():
+        return False
+    namen = [z.strip() for z in pfad.read_text(encoding="utf-8-sig").splitlines() if z.strip()]
+    if not namen:
+        return False
+    event.namen_uebernehmen(namen)
+    event.speichern()
+    pfad.replace(pfad.with_name("teilnehmer.importiert.txt"))
+    return True
+
+
 def jetzt() -> str:
     return dt.datetime.now().strftime("%H:%M")
 
