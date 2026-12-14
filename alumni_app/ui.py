@@ -105,7 +105,7 @@ class Zeile:
             w.configure(bg=bg)
         if nr:
             self.nr.configure(text=f"{nr}")
-        txt = self.p.name + (f"   · {self.p.notiz}" if self.p.notiz else "")
+        txt = self.p.name + ("   · spontan" if self.p.spontan else "") + (f"   · {self.p.notiz}" if self.p.notiz else "")
         self.name.configure(text=txt)
         e = self.app.event.eintritt
         if self.p.bezahlt:
@@ -180,7 +180,7 @@ class App:
         self.untertitel.pack(anchor="w")
         rechts = tk.Frame(k, bg=C["head"])
         rechts.pack(side="right", padx=px(24))
-        for text, cmd in [("Namen bearbeiten", self.namen_bearbeiten), ("Export CSV", self.export),
+        for text, cmd in [("+ Person", self.person_hinzufuegen), ("Namen bearbeiten", self.namen_bearbeiten), ("Export CSV", self.export),
                           ("⋯", self.mehr_menu)]:
             b = tk.Label(rechts, text=text, font=(FS, 10), fg=C["head_text"], bg="#1F4A88", padx=px(12),
                          pady=px(6), cursor="hand2")
@@ -244,7 +244,7 @@ class App:
         fuss.pack(fill="x", padx=px(24), pady=(0, px(12)))
         self.fuss_text = tk.Label(fuss, font=(F, 9), fg=C["muted"], bg=C["bg"])
         self.fuss_text.pack(side="left")
-        tk.Label(fuss, text="Doppelklick = Name ändern · Rechtsklick = mehr · Enter in der Suche = als „da“ markieren",
+        tk.Label(fuss, text="Enter in der Suche: Treffer als „da“ markieren, oder Unbekannte spontan hinzufügen · Doppelklick = Name ändern",
                  font=(F, 9), fg=C["faint"], bg=C["bg"]).pack(side="right")
 
     # ------------------------------------------------------------ Anzeige
@@ -284,7 +284,8 @@ class App:
         e = self.event
         n = max(e.angemeldet, 1)
         self.titel.configure(text=e.titel)
-        self.untertitel.configure(text=f"{e.angemeldet} Anmeldungen · Eintritt CHF {e.eintritt} · "
+        spontan = f" + {e.spontane} spontan" if e.spontane else ""
+        self.untertitel.configure(text=f"{e.angemeldet - e.spontane} Anmeldungen{spontan} · Eintritt CHF {e.eintritt} · "
                                        f"{dt.date.today().strftime('%d.%m.%Y')}")
         self.k_da.setze(f"{e.anwesend} / {e.angemeldet}", f"{e.angemeldet - e.anwesend} fehlen noch",
                         e.anwesend / n, C["accent"])
@@ -311,6 +312,9 @@ class App:
         treffer = [z for z in self.zeilen if self.sichtbar(z.p)]
         exakt = [z for z in treffer if z.p.name.lower() == self.suche.get().strip().lower()]
         treffer = exakt if len(exakt) == 1 else treffer
+        if not treffer and self.suche.get().strip():
+            self.person_hinzufuegen(self.suche.get().strip())
+            return
         if len(treffer) == 1 and not treffer[0].p.da:
             treffer[0].toggle_da()
             self.suche.set("")
@@ -332,11 +336,23 @@ class App:
             self.event.eintritt = neu
             self.geaendert()
 
-    def person_hinzufuegen(self):
-        name = simpledialog.askstring("Person hinzufügen", "Name:", parent=self.root)
-        if name and name.strip():
-            self.event.personen.append(model.Person(name.strip()))
-            self.neu_aufbauen()
+    def person_hinzufuegen(self, name: str = ""):
+        """Spontanen Gast (nicht angemeldet) hinzufügen; wird direkt als „da“ markiert."""
+        name = simpledialog.askstring("Spontane Person hinzufügen",
+                                      "Name der Person (wird direkt als „da“ markiert):",
+                                      initialvalue=name, parent=self.root)
+        if not name or not name.strip():
+            return
+        name = name.strip()
+        if any(p.name.lower() == name.lower() for p in self.event.personen) and not messagebox.askyesno(
+                "Schon auf der Liste", f"„{name}“ steht schon auf der Liste.\nTrotzdem nochmals hinzufügen?",
+                parent=self.root):
+            return
+        self.event.spontan_hinzufuegen(name)
+        self.suche.set("")
+        self.setze_filter("alle")
+        self.neu_aufbauen()
+        self.root.after(50, lambda: self.canvas.yview_moveto(1.0))
 
     def namen_bearbeiten(self):
         d = tk.Toplevel(self.root)
@@ -396,7 +412,7 @@ class App:
 
     def mehr_menu(self, e):
         m = tk.Menu(self.root, tearoff=0)
-        m.add_command(label="Person hinzufügen …", command=self.person_hinzufuegen)
+        m.add_command(label="Spontane Person hinzufügen …", command=self.person_hinzufuegen)
         m.add_command(label="Eventname ändern …", command=self.titel_aendern)
         m.add_command(label="Eintritt ändern …", command=self.eintritt_aendern)
         m.add_separator()

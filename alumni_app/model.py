@@ -51,6 +51,7 @@ class Person:
     bezahlt_um: str = ""
     da_um: str = ""
     notiz: str = ""
+    spontan: bool = False  # nicht angemeldet, vor Ort dazugekommen
 
 
 @dataclass
@@ -63,6 +64,17 @@ class Event:
     @property
     def angemeldet(self) -> int:
         return len(self.personen)
+
+    @property
+    def spontane(self) -> int:
+        return sum(p.spontan for p in self.personen)
+
+    def spontan_hinzufuegen(self, name: str, da: bool = True) -> Person:
+        p = Person(name, spontan=True)
+        if da:
+            self.setze_da(p, True)
+        self.personen.append(p)
+        return p
 
     @property
     def anwesend(self) -> int:
@@ -130,7 +142,7 @@ class Event:
             w = csv.writer(f, delimiter=";")
             w.writerow(["Nr", "Name", "Bezahlt", "Bezahlt um", "Anwesend", "Anwesend um", "Betrag CHF", "Notiz"])
             for i, p in enumerate(self.personen, 1):
-                w.writerow([i, p.name, "ja" if p.bezahlt else "nein", p.bezahlt_um, "ja" if p.da else "nein",
+                w.writerow([i, p.name + (" (spontan)" if p.spontan else ""), "ja" if p.bezahlt else "nein", p.bezahlt_um, "ja" if p.da else "nein",
                             p.da_um, self.eintritt if p.bezahlt else 0, p.notiz])
             w.writerow([])
             w.writerow(["", "Total", self.bezahlt, "", self.anwesend, "", self.kasse, ""])
