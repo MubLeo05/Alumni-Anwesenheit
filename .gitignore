@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+# Teilnehmerdaten nie ins öffentliche Repo
+*.json
+*.csv
